@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DriverGuard — AI Drowsiness Detection</title>
+  <meta name="description"
+    content="Real-time driver drowsiness detection using AI eye tracking with alarm and mobile push notifications." />
+  <meta name="theme-color" content="#07090f" />
+
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap"
+    rel="stylesheet" />
+
+  <link rel="stylesheet" href="styles.css" />
+</head>
+
+<body>
+
+  <!-- ============================================================
+       ALERT BANNER (shown on drowsiness)
+  ============================================================ -->
+  <div id="alertBanner" class="alert-banner hidden" role="alert" aria-live="assertive">
+    <div class="alert-content">
+      <span class="alert-icon" aria-hidden="true">⚠️</span>
+      <span id="alertMessage">DROWSINESS DETECTED — PLEASE TAKE A BREAK!</span>
+      <button id="dismissAlert" class="dismiss-btn" aria-label="Dismiss alert">✕</button>
+    </div>
+  </div>
+
+  <!-- ============================================================
+       HEADER
+  ============================================================ -->
+  <header class="header">
+    <div class="logo">
+      <span class="logo-icon" aria-hidden="true">🚗</span>
+      <div class="logo-text">
+        <span class="logo-title">DriverGuard</span>
+        <span class="logo-sub">AI Drowsiness Detection</span>
+      </div>
+    </div>
+    <div id="systemStatus" class="status-pill" role="status" aria-live="polite">
+      <div class="status-dot"></div>
+      <span>INITIALIZING…</span>
+    </div>
+  </header>
+
+  <!-- ============================================================
+       MAIN LAYOUT
+  ============================================================ -->
+  <main class="main-grid">
+
+    <!-- ── Camera Section ── -->
+    <section class="camera-section" aria-label="Camera feed">
+
+      <div class="camera-wrapper">
+        <video id="video" playsinline autoplay muted aria-label="Webcam feed"></video>
+        <canvas id="canvas" aria-hidden="true"></canvas>
+
+        <!-- Camera loading overlay -->
+        <div id="cameraOverlay" class="camera-overlay">
+          <div class="cam-placeholder">
+            <span class="cam-icon">📷</span>
+            <p>Starting camera…</p>
+          </div>
+        </div>
+
+        <!-- Corner brackets -->
+        <div class="corner tl" aria-hidden="true"></div>
+        <div class="corner tr" aria-hidden="true"></div>
+        <div class="corner bl" aria-hidden="true"></div>
+        <div class="corner br" aria-hidden="true"></div>
+      </div>
+
+      <!-- Eye state row -->
+      <div class="eye-row" aria-label="Eye state indicators">
+
+        <div class="eye-card" id="leftEyeCard">
+          <span class="eye-label">Left Eye</span>
+          <span class="eye-state" id="leftEyeState">—</span>
+          <div class="ear-mini-bar" role="meter" aria-label="Left EAR">
+            <div class="ear-mini-fill" id="leftEarFill"></div>
+          </div>
+        </div>
+
+        <div class="ear-center">
+          <span class="ear-value" id="earValue" aria-label="Eye Aspect Ratio">0.00</span>
+          <span class="ear-unit">EAR</span>
+        </div>
+
+        <div class="eye-card" id="rightEyeCard">
+          <span class="eye-label">Right Eye</span>
+          <span class="eye-state" id="rightEyeState">—</span>
+          <div class="ear-mini-bar" role="meter" aria-label="Right EAR">
+            <div class="ear-mini-fill" id="rightEarFill"></div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ── Dashboard ── -->
+    <section class="dashboard" aria-label="Drowsiness dashboard">
+
+      <!-- Gauge -->
+      <div class="card gauge-card">
+        <h2 class="card-title">Drowsiness Level</h2>
+        <div class="gauge-wrap">
+
+          <svg class="gauge-svg" viewBox="0 0 200 120" role="img" aria-label="Drowsiness gauge">
+            <defs>
+              <linearGradient id="gaugeGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stop-color="#00e87a" />
+                <stop offset="50%" stop-color="#ffa928" />
+                <stop offset="100%" stop-color="#ff3358" />
+              </linearGradient>
+            </defs>
+            <!-- Track -->
+            <path d="M 22 102 A 80 80 0 0 1 178 102" fill="none" stroke="rgba(255,255,255,.07)" stroke-width="12"
+              stroke-linecap="round" />
+            <!-- Fill -->
+            <path id="gaugeFill" d="M 22 102 A 80 80 0 0 1 178 102" fill="none" stroke="var(--green)" stroke-width="12"
+              stroke-linecap="round" stroke-dasharray="251" stroke-dashoffset="251" />
+            <!-- Label -->
+            <text id="gaugeText" x="100" y="108" text-anchor="middle" class="gauge-label">ALERT</text>
+          </svg>
+
+          <div id="drowsyLevel" class="drowsy-level" aria-live="polite">
+            <div class="level-dot"></div>
+            <span>ALERT</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Stats -->
+      <div class="stats-grid">
+        <div class="stat-card">
+          <span class="stat-icon" aria-hidden="true">😴</span>
+          <span class="stat-value" id="alertCount">0</span>
+          <span class="stat-label">Drowsy Alerts</span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-icon" aria-hidden="true">⏱️</span>
+          <span class="stat-value" id="sessionTime">00:00</span>
+          <span class="stat-label">Session Time</span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-icon" aria-hidden="true">👁️</span>
+          <span class="stat-value" id="blinkCount">0</span>
+          <span class="stat-label">Blinks</span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-icon" aria-hidden="true">📊</span>
+          <span class="stat-value" id="avgEAR">0.00</span>
+          <span class="stat-label">Avg. EAR</span>
+        </div>
+      </div>
+
+      <!-- Eyes Closed Timer -->
+      <div class="card timer-card">
+        <div class="timer-label">Eyes Closed Duration</div>
+        <div class="timer-bar-row">
+          <div class="timer-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100">
+            <div class="timer-fill" id="timerFill"></div>
+          </div>
+          <span class="timer-val" id="timerValue">0.0s</span>
+        </div>
+        <div class="timer-marks">
+          <span>0 s</span>
+          <span class="warn-mark">⚠ Warn 1.5s</span>
+          <span class="alert-mark">🚨 Alarm 2.5s</span>
+        </div>
+      </div>
+
+      <!-- Controls -->
+      <div class="card">
+        <h3 class="card-title">Controls</h3>
+        <div class="ctrl-grid">
+
+          <button id="alarmToggle" class="ctrl-btn alarm-on" aria-pressed="true">
+            <span class="btn-icon" aria-hidden="true">🔊</span>
+            <span class="btn-text">Alarm ON</span>
+          </button>
+
+          <button id="notifToggle" class="ctrl-btn" aria-pressed="false">
+            <span class="btn-icon" aria-hidden="true">🔔</span>
+            <span class="btn-text">Enable Notifs</span>
+          </button>
+
+          <button id="sessionToggle" class="ctrl-btn stop-btn">
+            <span class="btn-icon" aria-hidden="true">⏹</span>
+            <span class="btn-text">Stop Session</span>
+          </button>
+
+          <button id="sensitivityToggle" class="ctrl-btn active">
+            <span class="btn-icon" aria-hidden="true">🎚️</span>
+            <span class="btn-text">Sens: MED</span>
+          </button>
+
+        </div>
+      </div>
+
+      <!-- Event Log -->
+      <div class="card log-card">
+        <h3 class="card-title">Event Log</h3>
+        <div class="log-list" id="logList" role="log" aria-live="polite">
+          <div class="log-entry empty-log">No events yet. Drive safe! 🚗</div>
+        </div>
+      </div>
+
+    </section>
+  </main>
+
+  <!-- ============================================================
+       LOADING OVERLAY
+  ============================================================ -->
+  <div id="loadingOverlay" class="loading-overlay" role="status" aria-label="Loading">
+    <div class="loading-inner">
+      <div class="spinner" aria-hidden="true"></div>
+      <p class="loading-title" id="loadingText">Loading AI Models…</p>
+      <p class="loading-sub">MediaPipe Face Landmark Model</p>
+    </div>
+  </div>
+
+  <!-- ============================================================
+       SCRIPTS
+       alarm.js must load before app.js (it sets window.playAlarm)
+  ============================================================ -->
+  <script src="alarm.js"></script>
+  <script type="module" src="app.js"></script>
+
+</body>
+
+</html>
